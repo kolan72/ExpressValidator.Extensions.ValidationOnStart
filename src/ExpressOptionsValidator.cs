@@ -1,4 +1,5 @@
-﻿using FluentValidation.Results;
+﻿using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.Extensions.Options;
 
 namespace ExpressValidator.Extensions.ValidationOnStart
@@ -7,26 +8,29 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 	{
 		private readonly IExpressValidator<TOptions> _expressValidator;
 		private readonly string _name;
+		private readonly Func<TOptions, ValidationFailure, string>? _formatFailure;
 
-		private static readonly Func<ValidationFailure, string> _failureFactory
-			= static (failure) => $"Validation failed for {typeof(TOptions).Name}.{failure.PropertyName} with the error: {failure.ErrorMessage}";
-
-		private ExpressOptionsValidator(string name, Action<ExpressValidatorBuilder<TOptions>> configure, OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+		private ExpressOptionsValidator(string name, Action<ExpressValidatorBuilder<TOptions>> configure, OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue, Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		{
 			var eb = new ExpressValidatorBuilder<TOptions>(validationMode);
 			configure(eb);
 			_name = name;
+			_formatFailure = formatFailure;
 			_expressValidator = eb.Build();
 		}
 
-		public static ExpressOptionsValidator<TOptions> Create(string name, Action<ExpressValidatorBuilder<TOptions>> configure, OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+		internal string Name => _name;
+
+		internal IExpressValidator<TOptions> Validator => _expressValidator;
+
+		public static ExpressOptionsValidator<TOptions> Create(string name, Action<ExpressValidatorBuilder<TOptions>> configure, OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue, Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		{
-			return new ExpressOptionsValidator<TOptions>(name, configure, validationMode);
+			return new ExpressOptionsValidator<TOptions>(name, configure, validationMode, formatFailure);
 		}
 
 		public ValidateOptionsResult Validate(string? name, TOptions options)
 		{
-			if (_name is null && _name != name)
+			if (!string.Equals(_name, name, StringComparison.Ordinal))
 			{
 				return ValidateOptionsResult.Skip;
 			}
@@ -45,15 +49,37 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 
 				foreach (var failure in result.Errors)
 				{
-					errors.Add(_failureFactory(failure));
+					errors.Add(FormatFailure(options, failure));
 				}
 
 				return ValidateOptionsResult.Fail(errors);
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (IsAsyncValidationMisuse(ex))
 			{
-				return ValidateOptionsResult.Fail(ex.Message);
+				return ValidateOptionsResult.Fail(
+					$"Validation for {typeof(TOptions).Name} uses asynchronous validation rules, which cannot run during startup " +
+					$"options validation (IValidateOptions/ValidateOnStart is synchronous). Use synchronous rules in WithValidation, " +
+					$"or run async validation outside the options pipeline.");
 			}
+		}
+
+		private string FormatFailure(TOptions options, ValidationFailure failure)
+		{
+			if (_formatFailure is not null)
+			{
+				return _formatFailure(options, failure);
+			}
+
+			return $"Validation failed for {typeof(TOptions).Name} ('{_name}').{failure.PropertyName} with the error: {failure.ErrorMessage}";
+		}
+
+		private static bool IsAsyncValidationMisuse(Exception ex)
+		{
+			return ex is AsyncValidatorInvokedSynchronouslyException
+				|| (ex is InvalidOperationException ioe
+					&& ioe.Message.StartsWith(
+						"Object validator has a property or field with asynchronous validation rules",
+						StringComparison.Ordinal));
 		}
 	}
 }

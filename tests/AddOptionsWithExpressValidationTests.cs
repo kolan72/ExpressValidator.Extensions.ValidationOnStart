@@ -44,7 +44,7 @@ namespace ExpressValidator.Extensions.ValidationOnStart.Tests
 
 			// Optional: explicitly validate
 			var validator = _serviceProvider.GetServices<IValidateOptions<MyOptions>>().FirstOrDefault();
-			var result = validator?.Validate("MyOptions", options);
+			var result = validator?.Validate(Options.DefaultName, options);
 			Assert.That(result?.Succeeded, Is.True, string.Join(", ", result?.Failures ?? Array.Empty<string>()));
 		}
 

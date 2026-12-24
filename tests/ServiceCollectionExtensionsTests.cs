@@ -49,7 +49,7 @@ namespace ExpressValidator.Extensions.ValidationOnStart.Tests
 			var optionsMonitor = serviceProvider.GetService<IOptionsMonitor<TestSection>>();
 			var validator = serviceProvider.GetService<IValidateOptions<TestSection>>();
 
-			_ = Assert.Throws<OptionsValidationException>(() => validator!.Validate("TestSection", optionsMonitor!.CurrentValue));
+			_ = Assert.Throws<OptionsValidationException>(() => validator!.Validate(Options.DefaultName, optionsMonitor!.CurrentValue));
 
 			Assert.That(optionsMonitor, Is.Not.Null);
 			Assert.That(validator, Is.Not.Null);

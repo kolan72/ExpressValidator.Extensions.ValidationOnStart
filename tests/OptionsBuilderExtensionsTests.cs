@@ -84,8 +84,8 @@ namespace ExpressValidator.Extensions.ValidationOnStart.Tests
 			var myOptValidator = provider.GetRequiredService<IValidateOptions<MyOptions>>();
 			var myOpt2Validator = provider.GetRequiredService<IValidateOptions<MyOptions2>>();
 
-			var result1 = myOptValidator.Validate("MyOptions", config.GetSection("MyOptions").Get<MyOptions>()!);
-			var result2 = myOpt2Validator.Validate("MyOptions2", config.GetSection("MyOptions2").Get<MyOptions2>()!);
+			var result1 = myOptValidator.Validate(Options.DefaultName, config.GetSection("MyOptions").Get<MyOptions>()!);
+			var result2 = myOpt2Validator.Validate(Options.DefaultName, config.GetSection("MyOptions2").Get<MyOptions2>()!);
 
 			Assert.Multiple(() =>
 			{
