@@ -1,5 +1,7 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using FluentValidation.Results;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace ExpressValidator.Extensions.ValidationOnStart
 {
@@ -12,15 +14,18 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			this IServiceCollection services,
 			Action<ExpressValidatorBuilder<TOptions>> action,
 			string configurationSection,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			services
-		   .AddOptions<TOptions>()
-		   .BindConfiguration(configurationSection)
-		   .ExpressValidate(action, validationMode)
-		   .ValidateOnStart();
-			return services;
+			return AddValidatedOptions(
+				services,
+				action,
+				validationMode,
+				eb => eb.BindConfiguration(configurationSection),
+				optionsName: optionsName,
+				formatFailure: formatFailure);
 		}
 
 		/// <summary>
@@ -30,15 +35,18 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			this IServiceCollection services,
 			Action<ExpressValidatorBuilder<TOptions>> action,
 			IConfiguration configuration,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			services
-		   .AddOptions<TOptions>()
-		   .Bind(configuration)
-		   .ExpressValidate(action, validationMode)
-		   .ValidateOnStart();
-			return services;
+			return AddValidatedOptions(
+				services,
+				action,
+				validationMode,
+				eb => eb.Bind(configuration),
+				optionsName: optionsName,
+				formatFailure: formatFailure);
 		}
 
 		/// <summary>
@@ -49,15 +57,18 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			Action<ExpressValidatorBuilder<TOptions>> action,
 			IConfiguration configuration,
 			Action<BinderOptions>? configureBinder,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			services
-		   .AddOptions<TOptions>()
-		   .Bind(configuration, configureBinder)
-		   .ExpressValidate(action, validationMode)
-		   .ValidateOnStart();
-			return services;
+			return AddValidatedOptions(
+				services,
+				action,
+				validationMode,
+				eb => eb.Bind(configuration, configureBinder),
+				optionsName: optionsName,
+				formatFailure: formatFailure);
 		}
 
 		/// <summary>
@@ -68,15 +79,18 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			Action<ExpressValidatorBuilder<TOptions>> action,
 			string configurationSection,
 			Action<BinderOptions>? configureBinder,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			services
-		   .AddOptions<TOptions>()
-		   .BindConfiguration(configurationSection, configureBinder)
-		   .ExpressValidate(action, validationMode)
-		   .ValidateOnStart();
-			return services;
+			return AddValidatedOptions(
+				services,
+				action,
+				validationMode,
+				eb => eb.BindConfiguration(configurationSection, configureBinder),
+				optionsName: optionsName,
+				formatFailure: formatFailure);
 		}
 
 		/// <summary>
@@ -86,15 +100,18 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			this IServiceCollection services,
 			Action<ExpressValidatorBuilder<TOptions>> validationAction,
 			Action<TOptions> configureOptions,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			services
-		   .AddOptions<TOptions>()
-		   .Configure(configureOptions)
-		   .ExpressValidate(validationAction, validationMode)
-		   .ValidateOnStart();
-			return services;
+			return AddValidatedOptions(
+				services,
+				validationAction,
+				validationMode,
+				eb => eb.Configure(configureOptions),
+				optionsName: optionsName,
+				formatFailure: formatFailure);
 		}
 
 		/// <summary>
@@ -105,18 +122,19 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			Action<ExpressValidatorBuilder<TOptions>> validationAction,
 			string configurationSection,
 			Action<TOptions> postConfigureOptions,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			var optionsBuilder = services
-		   .AddOptions<TOptions>()
-		   .BindConfiguration(configurationSection)
-		   .ExpressValidate(validationAction, validationMode);
-
-			services.PostConfigure(postConfigureOptions);
-
-			optionsBuilder.ValidateOnStart();
-			return services;
+			return AddValidatedOptions(
+				services,
+				validationAction,
+				validationMode,
+				eb => eb.BindConfiguration(configurationSection),
+				postConfigure: postConfigureOptions,
+				optionsName: optionsName,
+				formatFailure: formatFailure);
 		}
 
 		/// <summary>
@@ -127,15 +145,41 @@ namespace ExpressValidator.Extensions.ValidationOnStart
 			Action<ExpressValidatorBuilder<TOptions>> validationAction,
 			IConfiguration configuration,
 			Action<TOptions> postConfigureOptions,
-			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue)
+			OnFirstPropertyValidatorFailed validationMode = OnFirstPropertyValidatorFailed.Continue,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null)
 		where TOptions : class
 		{
-			var optionsBuilder = services
-		   .AddOptions<TOptions>()
-		   .Bind(configuration)
-		   .ExpressValidate(validationAction, validationMode);
+			return AddValidatedOptions(
+				services,
+				validationAction,
+				validationMode,
+				eb => eb.Bind(configuration),
+				postConfigure: postConfigureOptions,
+				optionsName: optionsName,
+				formatFailure: formatFailure);
+		}
+		
+		private static IServiceCollection AddValidatedOptions<TOptions>(
+			IServiceCollection services,
+			Action<ExpressValidatorBuilder<TOptions>> configure,
+			OnFirstPropertyValidatorFailed mode,
+			Action<OptionsBuilder<TOptions>> bind,
+			Action<TOptions>? postConfigure = null,
+			string? optionsName = null,
+			Func<TOptions, ValidationFailure, string>? formatFailure = null) where TOptions : class
+		{
+			var optionsBuilder = string.IsNullOrEmpty(optionsName)
+				? services.AddOptions<TOptions>()
+				: services.AddOptions<TOptions>(optionsName);
 
-			services.PostConfigure(postConfigureOptions);
+			bind(optionsBuilder);
+			optionsBuilder.ExpressValidate(configure, mode, formatFailure);
+
+			if (postConfigure is not null)
+			{
+				optionsBuilder.PostConfigure(postConfigure);
+			}
 
 			optionsBuilder.ValidateOnStart();
 			return services;
