@@ -7,7 +7,9 @@
 - **Detailed error reporting** - `OptionsValidationException` or `AggregateException` can be handled at startup
 - **Configurable validation**: stop on the first error or continue validating an option using `ExpressValidator.OnFirstPropertyValidatorFailed`.
 - **Zero boilerplate** - no need to create separate `AbstractValidator` classes 
-- **Fluent API** - for property-level rules 
+- **Fluent API** - for property-level rules  
+- **Named options & custom messages** - optional `optionsName` and `formatFailure` parameters on every `AddOptionsWithExpressValidation` overload  
+- **Runtime validator reuse** - a singleton `IExpressValidator<TOptions>` sharing the startup rules is registered for use at runtime  
 - **Uses `IValidateOptions<TOptions>`** under the hood
 
 ## ⚡ Quick Start
